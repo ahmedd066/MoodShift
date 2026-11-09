@@ -231,3 +231,4 @@ def get_vgg_extractor() -> nn.Module:
 
 # Backward-compatible alias for existing tests and scripts
 VGGFeatureExtractor = get_vgg_extractor
+
