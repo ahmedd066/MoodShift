@@ -196,3 +196,13 @@ class VGGFeatureExtractor(nn.Module):
             "conv5_1": extracted_features["conv5_1"],
         }
 
+
+def get_vgg_extractor() -> nn.Module:
+    """
+    Factory function for VGG-19 feature extractor matching Member 1 contract.
+    Mandates AvgPool2d replacement on device.
+    """
+    from feature_extractor import get_vgg_extractor as _root_get_vgg_extractor
+    return _root_get_vgg_extractor()
+
+

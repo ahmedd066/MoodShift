@@ -137,20 +137,27 @@ def preprocess_image(
     image_input: Union[str, Path, Image.Image],
     image_size: Union[int, Tuple[int, int]] = DEFAULT_IMAGE_SIZE,
     device: Optional[Union[str, torch.device]] = None,
+    target_size: Optional[int] = None,
 ) -> torch.Tensor:
     """
     Convenience wrapper for loading and preparing an image into a [1, 3, H, W]
-    tensor with pixel values in [0.0, 1.0].
+    tensor with pixel values in [0.0, 1.0]. Supports target_size for contract compatibility.
 
     Args:
         image_input: Path to image or PIL.Image instance.
         image_size: Target (height, width) or int size. Defaults to 256x256.
         device: Target PyTorch device ('cpu', 'cuda', DirectML, etc.).
+        target_size: Square target dimension (overrides image_size if provided).
 
     Returns:
         Raw [0.0, 1.0] image tensor of shape [1, 3, H, W].
     """
-    return load_image(image_input=image_input, image_size=image_size, device=device)
+    effective_size = target_size if target_size is not None else image_size
+    return load_image(image_input=image_input, image_size=effective_size, device=device)
+
+
+# Contract alias for tensor_to_pil
+deprocess_tensor = tensor_to_pil
 
 
 def normalize_image(
