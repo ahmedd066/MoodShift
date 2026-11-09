@@ -114,3 +114,4 @@ def test_gradient_propagation_to_input(sample_pil):
     # Confirm model parameters accumulated zero gradients
     for param in extractor.parameters():
         assert param.grad is None, "VGG parameters must not accumulate gradients"
+
