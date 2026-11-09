@@ -1,6 +1,6 @@
 """
 Feature Extraction Module for MoodShift Neural Style Transfer.
-Member 1 Contract: Ahmed (feature_extractor.py)
+Member 1 Contract: feature_extractor.py
 
 Global Rules & Architecture Compliance:
 1. Inter-module Image Standard: Accepts and returns standard PIL.Image.Image (RGB mode).
@@ -231,4 +231,3 @@ def get_vgg_extractor() -> nn.Module:
 
 # Backward-compatible alias for existing tests and scripts
 VGGFeatureExtractor = get_vgg_extractor
-

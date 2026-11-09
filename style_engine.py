@@ -1,16 +1,20 @@
-"""Neural style-transfer losses and image-pixel optimization for MoodShift."""
+"""Neural style-transfer losses and image-pixel optimization for MoodShift.
+
+Member 2 Contract: style_engine.py
+Imports Member 1's contract functions directly from feature_extractor.py.
+"""
 
 from __future__ import annotations
 
 import math
-import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Optional, Tuple
 
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from utils.device_utils import get_default_device
+
+from feature_extractor import preprocess_image, deprocess_tensor, get_vgg_extractor, device
 
 STYLE_LAYERS: Tuple[str, ...] = (
     "conv1_1",
@@ -21,8 +25,7 @@ STYLE_LAYERS: Tuple[str, ...] = (
 )
 STYLE_LAYER_WEIGHTS = {layer: 1.0 / len(STYLE_LAYERS) for layer in STYLE_LAYERS}
 
-_EXTRACTOR_CACHE = {}
-_EXTRACTOR_CACHE_LOCK = threading.Lock()
+_EXTRACTOR_CACHE = None
 
 
 def _validate_feature_tensor(feature_tensor: torch.Tensor, name: str) -> None:
@@ -36,8 +39,8 @@ def _validate_feature_tensor(feature_tensor: torch.Tensor, name: str) -> None:
         raise TypeError(f"{name} must have a floating-point dtype")
 
 
-def _feature(features: Mapping[str, torch.Tensor], layer: str, argument: str) -> torch.Tensor:
-    if not isinstance(features, Mapping):
+def _feature(features: dict, layer: str, argument: str) -> torch.Tensor:
+    if not isinstance(features, dict):
         raise TypeError(f"{argument} must be a mapping of feature layer names to tensors")
     if layer not in features:
         raise ValueError(f"{argument} is missing the required '{layer}' feature")
@@ -74,7 +77,7 @@ def compute_content_loss(
     return F.mse_loss(generated, target)
 
 
-def _target_style_grams(style_features: Mapping[str, torch.Tensor]) -> dict:
+def _target_style_grams(style_features: dict) -> dict:
     return {
         layer: compute_gram_matrix(_feature(style_features, layer, "mood_features"))
         for layer in STYLE_LAYERS
@@ -82,8 +85,8 @@ def _target_style_grams(style_features: Mapping[str, torch.Tensor]) -> dict:
 
 
 def _style_loss_from_grams(
-    generated_features: Mapping[str, torch.Tensor],
-    target_grams: Mapping[str, torch.Tensor],
+    generated_features: dict,
+    target_grams: dict,
 ) -> torch.Tensor:
     weighted_losses = []
     for layer in STYLE_LAYERS:
@@ -153,25 +156,14 @@ def compute_total_loss(
     return alpha * content_loss + beta * style_loss + gamma * tv_loss
 
 
-def _get_cached_extractor(device: torch.device) -> torch.nn.Module:
-    key = str(device)
-    with _EXTRACTOR_CACHE_LOCK:
-        extractor = _EXTRACTOR_CACHE.get(key)
-        if extractor is None:
-            try:
-                from models.vgg_features import VGGFeatureExtractor
-            except ImportError as error:
-                raise RuntimeError(
-                    "MoodShift's VGG feature extractor dependencies are unavailable. "
-                    "Install the project requirements before running style transfer."
-                ) from error
-            extractor = VGGFeatureExtractor(device=device)
-            _EXTRACTOR_CACHE[key] = extractor
-
-    extractor.eval()
-    for parameter in extractor.parameters():
+def _get_cached_extractor() -> torch.nn.Module:
+    global _EXTRACTOR_CACHE
+    if _EXTRACTOR_CACHE is None:
+        _EXTRACTOR_CACHE = get_vgg_extractor()
+    _EXTRACTOR_CACHE.eval()
+    for parameter in _EXTRACTOR_CACHE.parameters():
         parameter.requires_grad_(False)
-    return extractor
+    return _EXTRACTOR_CACHE
 
 
 def _validate_pil_image(image: Image.Image, name: str) -> Image.Image:
@@ -209,26 +201,16 @@ def run_mood_transfer(
 
     content_img = _validate_pil_image(content_img, "content_img")
     mood_img = _validate_pil_image(mood_img, "mood_img")
-    device = get_default_device()
 
-    try:
-        from utils.image_utils import preprocess_image, tensor_to_pil
-    except ImportError as error:
-        raise RuntimeError(
-            "MoodShift's image preprocessing dependencies are unavailable. "
-            "Install the project requirements before running style transfer."
-        ) from error
-
-    content_tensor = preprocess_image(content_img, image_size=image_size, device=device)
-    mood_tensor = preprocess_image(mood_img, image_size=image_size, device=device)
+    # Member 1 contract: preprocess both PIL images to normalized tensors on device
+    content_tensor = preprocess_image(content_img, target_size=image_size)
+    mood_tensor = preprocess_image(mood_img, target_size=image_size)
     if content_tensor.shape != mood_tensor.shape:
         raise ValueError("Preprocessed content and mood images must have matching dimensions")
 
     try:
-        extractor = _get_cached_extractor(device)
+        extractor = _get_cached_extractor()
         extractor.eval()
-        for parameter in extractor.parameters():
-            parameter.requires_grad_(False)
         with torch.no_grad():
             content_features = {
                 "conv4_2": extractor(content_tensor)["conv4_2"]
@@ -245,6 +227,7 @@ def run_mood_transfer(
             "Insufficient system memory for feature extraction. Retry with a smaller image_size."
         ) from error
 
+    # Optimize generated image pixels, NOT VGG weights
     generated_image = content_tensor.clone().requires_grad_(True)
     optimizer = torch.optim.Adam([generated_image], lr=0.02)
     loss_history: list[float] = []
@@ -293,7 +276,8 @@ def run_mood_transfer(
             "Insufficient system memory for this transfer. Retry with a smaller image_size."
         ) from error
 
-    output_image = tensor_to_pil(generated_image)
+    # Member 1 contract: convert final tensor back to PIL Image
+    output_image = deprocess_tensor(generated_image)
     if output_image.mode != "RGB":
         output_image = output_image.convert("RGB")
     return output_image, loss_history
