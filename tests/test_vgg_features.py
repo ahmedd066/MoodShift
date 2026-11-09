@@ -11,8 +11,8 @@ from models.vgg_features import VGGFeatureExtractor
 
 @pytest.fixture(scope="module")
 def default_extractor():
-    """Initializes the default VGGFeatureExtractor (MaxPool) once for the module."""
-    return VGGFeatureExtractor(use_avg_pool=False)
+    """Initializes the CPU VGGFeatureExtractor (MaxPool) once for the module."""
+    return VGGFeatureExtractor(use_avg_pool=False, device="cpu")
 
 
 # =====================================================================
@@ -30,7 +30,7 @@ def test_default_pooling_is_maxpool(default_extractor):
 
 def test_optional_avgpool_replacement():
     """Verify that setting use_avg_pool=True replaces all MaxPool2d with AvgPool2d."""
-    avg_extractor = VGGFeatureExtractor(use_avg_pool=True)
+    avg_extractor = VGGFeatureExtractor(use_avg_pool=True, device="cpu")
     has_maxpool = any(isinstance(m, nn.MaxPool2d) for m in avg_extractor.features)
     has_avgpool = any(isinstance(m, nn.AvgPool2d) for m in avg_extractor.features)
     assert not has_maxpool, "use_avg_pool=True must NOT retain any nn.MaxPool2d layers"
@@ -107,7 +107,7 @@ def test_feature_dimensions_384(default_extractor):
 
 
 # =====================================================================
-# 4. Gradient Flow to Input Image (Member 2 Compatibility)
+# 4. Gradient Flow to Input Image (Style Engine Compatibility)
 # =====================================================================
 
 def test_gradient_propagates_to_input_image(default_extractor):
@@ -116,7 +116,7 @@ def test_gradient_propagates_to_input_image(default_extractor):
     Verify that backpropagation computes gradients for the input image being
     optimized, while VGG-19 parameters accumulate NO gradients.
     """
-    # Create an input image with requires_grad=True (simulating Member 2's generated image)
+    # Create an input image with requires_grad=True (simulating the generated image)
     input_image = torch.rand(1, 3, 128, 128, requires_grad=True)
 
     # Forward pass

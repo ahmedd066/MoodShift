@@ -17,7 +17,7 @@ Key Architectural Properties:
   1. Parameters are frozen (requires_grad = False) and permanently in eval mode.
   2. Input images in [0, 1] range are normalized internally using ImageNet statistics.
   3. No torch.no_grad() is used in forward(), allowing gradients to propagate back to
-     the input image during NST optimization (Member 2).
+    the input image during NST optimization (Talha's style engine).
   4. Slices and prunes all layers after index 29 (ReLU of conv5_1) and discards the
      classifier to optimize memory and computation speed.
   5. Supports optional MaxPool-to-AvgPool replacement (default: MaxPool).
@@ -26,6 +26,7 @@ from typing import Dict, Optional, Union
 import torch
 import torch.nn as nn
 from torchvision.models import VGG19_Weights, vgg19
+from utils.device_utils import get_default_device
 
 
 # Target feature extraction mapping in torchvision VGG-19:
@@ -67,8 +68,8 @@ class VGGFeatureExtractor(nn.Module):
             use_avg_pool: If True, replaces all nn.MaxPool2d layers with nn.AvgPool2d
                           (recommended by Gatys et al. for smoother gradients).
                           Default is False (standard MaxPool) to allow empirical comparison.
-            device: Target torch device ('cpu', 'cuda', etc.). If None, automatically
-                    detects CUDA availability.
+            device: Target torch device ('cpu', 'cuda', or DirectML). If None,
+                    automatically selects the best available device.
         """
         super().__init__()
 
@@ -78,7 +79,7 @@ class VGGFeatureExtractor(nn.Module):
 
         # 1. Resolve device automatically if not specified
         if device is None:
-            self.target_device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            self.target_device = get_default_device()
         else:
             self.target_device = torch.device(device)
 
@@ -143,7 +144,7 @@ class VGGFeatureExtractor(nn.Module):
         This forward pass does NOT use `torch.no_grad()`. While VGG-19 parameters
         are frozen (requires_grad=False), gradients can and must propagate through
         the computational graph back to the input tensor `x` during the optimization
-        loop implemented by Member 2.
+        loop implemented in the style engine.
 
         Args:
             x: Input image tensor with pixel values in range [0.0, 1.0].

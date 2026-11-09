@@ -1,7 +1,7 @@
 # Ahmed: Data Pipeline and Feature Extraction Integration Guide
 **Project:** MoodShift — Mood Transfer using Neural Style Transfer (NST)  
 **Module Owner:** Ahmed  
-**Target Audience:** Member 2 (Loss Functions & Optimization Loop), Member 3 (UI / Application)
+**Target Audience:** Talha (Loss Functions & Optimization Loop), Member 3 (UI / Application)
 
 ---
 
@@ -60,8 +60,9 @@ Instantiate `VGGFeatureExtractor` **once** outside your optimization loop:
 import torch
 from models.vgg_features import VGGFeatureExtractor
 
-# Automatically use CUDA GPU if available, otherwise CPU
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+# Automatically prefer CUDA, then DirectML, otherwise CPU
+from utils.device_utils import get_default_device
+device = get_default_device()
 
 # Initialize feature extractor with standard MaxPool2d (default)
 extractor = VGGFeatureExtractor(use_avg_pool=False, device=device)
@@ -111,7 +112,7 @@ Pass your image tensor directly to the extractor:
 features = extractor(content_tensor)
 ```
 
-### Precomputing Fixed Target Features (Member 2 Recommended Pattern):
+### Precomputing Fixed Target Features (Talha's Recommended Pattern):
 Because content and style images are fixed targets during optimization, wrap target extraction in `torch.no_grad()`:
 
 ```python
@@ -190,14 +191,17 @@ The module provides device-agnostic execution:
 
 ```python
 # 1. Automatic device selection (Recommended)
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+from utils.device_utils import get_default_device
+device = get_default_device()
 extractor = VGGFeatureExtractor(device=device)
 
 # 2. Explicit device placement
 extractor_cpu = VGGFeatureExtractor(device="cpu")
-extractor_gpu = VGGFeatureExtractor(device="cuda")
+extractor_gpu = VGGFeatureExtractor(device=device)
 ```
 
+- Automatic selection prefers CUDA, then DirectML when `torch-directml` is
+    installed, then CPU. DirectML can use supported DirectX 12 GPUs on Windows.
 - When moving `extractor.to(device)`, internal ImageNet normalization buffers (`mean` and `std`) move automatically.
 - In `forward()`, if an input tensor is on a different device than the model, `VGGFeatureExtractor` automatically aligns the input to the model's device without crashing.
 
@@ -241,7 +245,7 @@ Neural Style Transfer optimizes the **image pixels**, not the network weights.
 1. **Frozen Parameters**: All VGG parameters have `param.requires_grad = False`. No gradients or optimizer states are ever calculated for VGG weights.
 2. **No `torch.no_grad()` in `forward()`**: The forward pass builds a dynamic computation graph connecting the input image tensor $G$ to the output feature maps.
 3. **Out-of-place ReLUs**: All ReLU activations have `inplace=False`, allowing multiple loss functions (content + 5 style layers) to backpropagate through the same activations without runtime modification conflicts.
-4. **Member 2 simply initializes**:
+4. **Talha initializes**:
    ```python
    generated_image = content_tensor.clone().requires_grad_(True)
    ```
@@ -249,13 +253,13 @@ Neural Style Transfer optimizes the **image pixels**, not the network weights.
 
 ---
 
-## 11. Minimal Copy-Paste Integration Example for Member 2
+## 11. Minimal Copy-Paste Integration Example for Talha
 
-Member 2 can copy and adapt this minimal template to start implementing their loss functions and optimization loop:
+Talha can copy and adapt this minimal template to integrate the loss functions and optimization loop:
 
 ```python
 """
-MoodShift - Member 2 Optimization Module Starter Template.
+MoodShift - Talha's Optimization Module Integration Template.
 Demonstrates how to integrate Ahmed's Data Pipeline and Feature Extractor.
 """
 from pathlib import Path
@@ -270,7 +274,8 @@ def run_style_transfer_stub():
     # -------------------------------------------------------------
     # Step 1: Select Compute Device
     # -------------------------------------------------------------
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    from utils.device_utils import get_default_device
+    device = get_default_device()
     print(f"Executing on device: {device}")
 
     # -------------------------------------------------------------
@@ -307,9 +312,9 @@ def run_style_transfer_stub():
     optimizer = optim.LBFGS([generated_img])
 
     print("Target representations loaded successfully.")
-    print("Ready for Member 2 loss functions and optimization loop implementation.")
+    print("Ready for Talha's loss functions and optimization loop.")
 
-    # --- Member 2 Optimization Skeleton ---
+    # --- Talha's Optimization Integration ---
     # def closure():
     #     optimizer.zero_grad()
     #     with torch.no_grad():
@@ -317,7 +322,7 @@ def run_style_transfer_stub():
     #
     #     gen_features = extractor(generated_img)
     #
-    #     # Member 2 calculates:
+    #     # Talha calculates:
     #     # c_loss = compute_content_loss(gen_features["conv4_2"], target_content["conv4_2"])
     #     # s_loss = compute_style_loss(gen_features, target_style)
     #     # total_loss = content_weight * c_loss + style_weight * s_loss

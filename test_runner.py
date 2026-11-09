@@ -17,7 +17,7 @@ Performs all 12 verification tests requested:
    - Confirm input tensor receives gradients.
    - Confirm VGG parameters do NOT receive gradients.
 10. Test CPU support.
-11. Test CUDA support (if available).
+11. Test GPU support through CUDA or DirectML (if available).
 12. Test both MaxPool and AvgPool configurations.
 """
 import sys
@@ -33,6 +33,7 @@ try:
     import torch.nn as nn
     from PIL import Image
     from models.vgg_features import VGGFeatureExtractor
+    from utils.device_utils import get_default_device
     from utils.image_utils import load_image, tensor_to_pil
 except Exception as e:
     print(f"\n[FATAL ERROR DURING IMPORT]: {e}")
@@ -156,7 +157,7 @@ def execute_all_tests():
     # -----------------------------------------------------------------
     # Test 9: Gradient Propagation to Input Image
     # -----------------------------------------------------------------
-    print("\n--- Test 9: Gradient Propagation Test (Member 2 Optimization Readiness) ---")
+    print("\n--- Test 9: Gradient Propagation Test (Talha's Optimization Readiness) ---")
     try:
         # Create a generated image tensor with requires_grad=True
         input_tensor = torch.rand(1, 3, 256, 256, requires_grad=True, device="cpu")
@@ -203,25 +204,25 @@ def execute_all_tests():
         test_results["10_cpu_support"] = f"FAIL: {e}"
 
     # -----------------------------------------------------------------
-    # Test 11: Test CUDA Support
+    # Test 11: Test GPU Support
     # -----------------------------------------------------------------
-    print("\n--- Test 11: CUDA Support Verification ---")
-    cuda_available = torch.cuda.is_available()
-    if cuda_available:
+    print("\n--- Test 11: GPU Support Verification ---")
+    accelerator = get_default_device()
+    if accelerator.type != "cpu":
         try:
-            cuda_extractor = VGGFeatureExtractor(device="cuda")
-            cuda_input = torch.rand(1, 3, 256, 256, device="cuda")
-            cuda_out = cuda_extractor(cuda_input)
-            assert cuda_out["conv4_2"].device.type == "cuda"
-            print("  [PASS] Model and feature extraction execute seamlessly on CUDA GPU.")
-            test_results["11_cuda_support"] = "PASS (CUDA Active)"
+            accelerator_extractor = VGGFeatureExtractor(device=accelerator)
+            accelerator_input = torch.rand(1, 3, 256, 256).to(accelerator)
+            accelerator_out = accelerator_extractor(accelerator_input)
+            assert accelerator_out["conv4_2"].device == accelerator
+            print(f"  [PASS] Model and feature extraction execute on {accelerator}.")
+            test_results["11_gpu_support"] = f"PASS ({accelerator})"
         except Exception as e:
             print(f"  [FAIL] Test 11 failed: {e}")
-            test_results["11_cuda_support"] = f"FAIL: {e}"
+            test_results["11_gpu_support"] = f"FAIL: {e}"
     else:
-        print(f"  [INFO] CUDA is not available on this machine (GPU: Intel Iris Xe).")
-        print(f"  [PASS] Device fallback to CPU functions correctly and gracefully.")
-        test_results["11_cuda_support"] = "PASS (Graceful CPU Fallback - No NVIDIA GPU)"
+        print("  [INFO] CUDA and DirectML are unavailable; using CPU.")
+        print("  [PASS] Device fallback to CPU functions correctly and gracefully.")
+        test_results["11_gpu_support"] = "PASS (CPU fallback; no supported GPU backend)"
 
     # -----------------------------------------------------------------
     # Test 12: Test both MaxPool and AvgPool Configurations
