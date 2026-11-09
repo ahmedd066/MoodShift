@@ -1,7 +1,7 @@
-# PyTorch CPU build for local development
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
+streamlit
+numpy
 pillow
 matplotlib
-pytest
+torch
+torchvision
