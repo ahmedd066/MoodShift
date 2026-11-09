@@ -6,12 +6,12 @@ An AI-powered Mood Transfer application that transforms the mood and atmosphere 
 
 ## Project Architecture & Group Responsibilities
 
-- **Ahmed: Data Pipeline & Feature Extraction** (Implemented)
-  - Image loading, RGB conversion, resolution scaling (256×256 & 384×384)
-  - ImageNet normalization & inverse de-normalization utilities
-  - Pretrained VGG-19 feature extraction (`conv1_1`, `conv2_1`, `conv3_1`, `conv4_1`, `conv4_2`, `conv5_1`)
-  - Out-of-place ReLUs and optional MaxPool-to-AvgPool replacement
-  - Differentiable forward pass for image optimization
+- **Ahmed: Data Pipeline & Feature Extraction** (`feature_extractor.py`)
+  - Inter-module image I/O with standard `PIL.Image.Image` (RGB mode)
+  - `preprocess_image(pil_image, target_size=512)`: ImageNet normalization & tensor conversion on `device`
+  - `deprocess_tensor(tensor)`: Reverses ImageNet normalization, clamps $[0, 1]$, returns RGB PIL Image
+  - `get_vgg_extractor()`: Pretrained VGG-19 with mandated AvgPool2d replacement, frozen weights, eval mode
+  - Features extracted: `conv1_1`, `conv2_1`, `conv3_1`, `conv4_1`, `conv4_2`, `conv5_1`
 - **Talha: Style Losses & Optimization Module** (`style_engine.py`)
   - Content loss (`conv4_2` MSE)
   - Style loss (Gram matrix computation on `conv1_1`, `conv2_1`, `conv3_1`, `conv4_1`, `conv5_1`)
@@ -27,10 +27,12 @@ An AI-powered Mood Transfer application that transforms the mood and atmosphere 
 
 ```text
 MoodShift/
+├── feature_extractor.py          # Member 1 (Ahmed): Image preprocessing, VGG-19, deprocessing
+├── style_engine.py               # Member 2 (Talha): Style losses and image optimization
+├── app.py                        # Member 3: Streamlit UI and color mode blending
 ├── config.py                     # Central configuration (resolutions, ImageNet stats, layer names)
 ├── requirements.txt              # Project dependencies
-├── demo_pipeline.py              # Full pipeline demonstration script (Ahmed)
-├── style_engine.py               # Talha's style losses and image optimization
+├── demo_pipeline.py              # Pipeline demonstration script
 ├── test_runner.py                # 12-point automated verification test runner
 ├── data/
 │   ├── content/                  # Sample content images
