@@ -10,10 +10,10 @@ This module provides utilities to:
 5. Normalize [0, 1] tensors using ImageNet statistics for VGG-19 consumption.
 6. Reverse-normalize tensors back to [0, 1] range.
 7. Convert [0, 1] or normalized tensors back to displayable/saveable PIL Images.
-8. Support CPU and GPU (CUDA) devices seamlessly with robust error handling.
+8. Support CPU and accelerator devices seamlessly with robust error handling.
 
 Architectural Contract:
-- The optimization module (Member 2) optimizes pixel values strictly in the [0, 1] range.
+- The style engine optimizes pixel values strictly in the [0, 1] range.
 - VGG-19 feature extraction expects ImageNet-normalized tensors.
 - Therefore, the raw [0, 1] tensor and the normalized tensor are maintained as separate objects.
 """
@@ -82,7 +82,7 @@ def load_image(
     Args:
         image_input: Path to an image file or an already opened PIL.Image.Image.
         image_size: Target resolution as (height, width) or integer size. Defaults to (256, 256).
-        device: PyTorch device ('cpu', 'cuda', etc.). If None, remains on default CPU.
+        device: PyTorch device ('cpu', 'cuda', DirectML, etc.). If None, remains on default CPU.
 
     Returns:
         torch.Tensor of shape [1, 3, H, W] with values in [0.0, 1.0].
@@ -145,7 +145,7 @@ def preprocess_image(
     Args:
         image_input: Path to image or PIL.Image instance.
         image_size: Target (height, width) or int size. Defaults to 256x256.
-        device: Target PyTorch device ('cpu', 'cuda', etc.).
+        device: Target PyTorch device ('cpu', 'cuda', DirectML, etc.).
 
     Returns:
         Raw [0.0, 1.0] image tensor of shape [1, 3, H, W].
@@ -165,7 +165,8 @@ def normalize_image(
 
     Architectural requirement:
     Returns a NEW normalized tensor without modifying the original [0, 1] tensor.
-    Supports autograd tracking, CPU, and CUDA tensors of shape [B, 3, H, W] or [3, H, W].
+    Supports autograd tracking and tensors on CPU or accelerator devices, with
+    shape [B, 3, H, W] or [3, H, W].
 
     Args:
         tensor: Input tensor with values in [0.0, 1.0].
@@ -261,7 +262,7 @@ def tensor_to_pil(
     """
     Converts a PyTorch image tensor back into a displayable PIL.Image.Image (RGB).
 
-    Seamlessly supports CPU and GPU (CUDA) tensors by detaching and transferring to CPU memory.
+    Supports CPU and accelerator tensors by detaching and transferring to CPU memory.
 
     Args:
         tensor: Image tensor of shape [1, 3, H, W] or [3, H, W].

@@ -4,7 +4,7 @@ MoodShift - Neural Style Transfer
 """
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-import torch
+from utils.device_utils import get_default_device
 
 # Official ImageNet normalization statistics required for pretrained VGG-19
 IMAGENET_MEAN: Tuple[float, float, float] = (0.485, 0.456, 0.406)
@@ -41,6 +41,6 @@ class NSTConfig:
     """Configuration class for image dimensions and model extraction."""
     image_size: Tuple[int, int] = DEFAULT_IMAGE_SIZE
     use_avg_pool: bool = False  # MaxPool is default initially
-    device: str = "cuda" if torch.cuda.is_available() else "cpu"
+    device: str = str(get_default_device())
     content_layer: str = CONTENT_LAYER
     style_layers: Tuple[str, ...] = tuple(STYLE_LAYERS)

@@ -5,11 +5,12 @@ Demonstrates:
   2. Tensor formatting in the [0, 1] range.
   3. ImageNet normalization & reverse-normalization (denormalization).
   4. VGG-19 feature extraction (conv1_1, conv2_1, conv3_1, conv4_1, conv4_2, conv5_1).
-  5. Gradient backpropagation to input image (Member 2 integration readiness).
+    5. Gradient backpropagation to input image (Talha's integration readiness).
   6. Reconstructing and exporting the visual image.
 """
 from pathlib import Path
 import torch
+from utils.device_utils import get_default_device
 
 from models.vgg_features import VGGFeatureExtractor
 from utils.image_utils import (
@@ -27,7 +28,7 @@ def run_demo():
     print("=" * 70)
 
     # 1. Device detection
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_default_device()
     print(f"\n[1] Compute Device: {device}")
 
     # Paths to sample images
@@ -99,8 +100,8 @@ def run_demo():
         print(f"  {layer_name:<12} | {roles[layer_name]:<10} | {str(list(feat.shape)):<20} | {feat.shape[1]:<8}")
     print("  " + "-" * 62)
 
-    # 7. Member 2 Gradient Propagation Check
-    print("\n[7] Verifying Gradient Propagation to Generated Image (Member 2 Readiness)...")
+    # 7. Talha Gradient Propagation Check
+    print("\n[7] Verifying Gradient Propagation to Generated Image (Talha Readiness)...")
     # Simulate a generated image tensor with requires_grad=True
     generated_image = content_tensor_256.clone().requires_grad_(True)
     gen_features = extractor(generated_image)
@@ -116,7 +117,7 @@ def run_demo():
     print(f"  • VGG-19 weights frozen?       : YES (Zero gradients in all {len(list(extractor.parameters()))} parameter tensors)")
 
     print("\n" + "=" * 70)
-    print("   All Ahmed Modules Verified and Ready for Member 2 Integration!")
+    print("   Ahmed's modules are verified and ready for Talha's integration!")
     print("=" * 70)
 
 
