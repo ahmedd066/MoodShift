@@ -156,10 +156,6 @@ def preprocess_image(
     return load_image(image_input=image_input, image_size=effective_size, device=device)
 
 
-# Contract alias for tensor_to_pil
-deprocess_tensor = tensor_to_pil
-
-
 def normalize_image(
     tensor: torch.Tensor,
     mean: Sequence[float] = IMAGENET_MEAN,
@@ -317,6 +313,10 @@ def tensor_to_pil(
     return TF.to_pil_image(img_t, mode="RGB")
 
 
+# Contract alias for tensor_to_pil
+deprocess_tensor = tensor_to_pil
+
+
 def save_image(
     tensor: torch.Tensor,
     output_path: Union[str, Path],
@@ -342,4 +342,3 @@ def save_image(
     pil_img = tensor_to_pil(tensor, is_normalized=is_normalized, mean=mean, std=std)
     pil_img.save(dest)
     return dest
-

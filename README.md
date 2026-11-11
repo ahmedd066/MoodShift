@@ -77,8 +77,9 @@ python -m pip install torch-directml pillow matplotlib pytest
 
 `requirements.txt` installs CPU-only PyTorch, so do not install it in the
 DirectML environment. `torch-directml` installs its compatible PyTorch and
-torchvision versions. The app detects DirectML automatically; some operators
-may fall back to CPU. CUDA remains NVIDIA-only.
+torchvision versions. The app detects DirectML automatically, but neural
+optimization currently runs on CPU because multi-step DirectML gradients can
+become non-finite. CUDA remains NVIDIA-only.
 
 *(Windows 11 note: Ensure Smart App Control is turned off in Windows Security so PyTorch's native C++ library `c10.dll` can load).*
 
