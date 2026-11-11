@@ -8,11 +8,12 @@ integration, environment setup, and verification results.
 - Implemented differentiable Gram-matrix, content, style, total-variation, and
   weighted total-loss operations in `style_engine.py`.
 - Implemented `run_mood_transfer` with frozen, cached VGG-19 features, Adam
-  pixel optimization, `[0, 1]` clamping, finite-loss checks, progress callbacks,
-  and RGB PIL output.
+  pixel optimization in raw RGB space, ImageNet normalization at VGG input,
+  `[0, 1]` clamping, finite-loss checks, progress callbacks, and RGB PIL output.
 - Added shared device selection in `utils/device_utils.py`: CUDA first,
-  DirectML second, and CPU fallback. Wired it into the style engine, VGG
-  extractor, demo, and `NSTConfig`.
+  DirectML second, and CPU fallback. The style engine uses CPU for optimization
+  when DirectML is selected because multi-step DirectML gradients became
+  non-finite in testing.
 - Updated the verification runner to exercise whichever GPU backend is
   selected. Kept CPU-only unit tests explicitly on CPU so results stay
   deterministic when DirectML is installed.
@@ -48,14 +49,17 @@ In the DirectML virtual environment:
 - `python test_runner.py`: all 12 checks passed, including VGG feature
   extraction on `privateuseone:0`.
 - `python -m pytest tests/ -q`: 33 passed, 1 CUDA-only test skipped.
-- A real VGG-based 32x32, one-iteration style-transfer smoke test completed,
-  including backpropagation and output conversion to RGB.
+- A real VGG-based 32x32, one-iteration DirectML style-transfer smoke test
+  completed, including backpropagation and output conversion to RGB.
 - A DirectML tensor operation returned the expected result and the selected
   adapter name matched the RX 580.
 
-The optimizer emitted a DirectML warning that `aten::lerp.Scalar_out` falls
-back to CPU during Adam updates. The style-transfer path works, but some
-operations may run on CPU and reduce the acceleration benefit.
+Longer DirectML optimization runs produced non-finite gradients (reproduced at
+128x128 and 384x384), even though losses remained finite before the failing
+backward pass. A 300-step 128x128 CPU run and a 300-step 384x384 CPU-fallback
+run completed with finite losses. CPU optimization is substantially slower;
+the engine uses it when DirectML is selected and displays this fallback in the
+app.
 
 ## Loss Operations
 

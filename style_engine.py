@@ -14,7 +14,9 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
-from feature_extractor import preprocess_image, deprocess_tensor, get_vgg_extractor, device
+from feature_extractor import preprocess_image, deprocess_tensor, get_vgg_extractor
+from utils.device_utils import get_default_device
+from utils.image_utils import denormalize_image, normalize_image
 
 STYLE_LAYERS: Tuple[str, ...] = (
     "conv1_1",
@@ -156,14 +158,21 @@ def compute_total_loss(
     return alpha * content_loss + beta * style_loss + gamma * tv_loss
 
 
-def _get_cached_extractor() -> torch.nn.Module:
+def _get_cached_extractor(target_device: torch.device) -> torch.nn.Module:
     global _EXTRACTOR_CACHE
     if _EXTRACTOR_CACHE is None:
-        _EXTRACTOR_CACHE = get_vgg_extractor()
+        _EXTRACTOR_CACHE = get_vgg_extractor().to(target_device)
     _EXTRACTOR_CACHE.eval()
     for parameter in _EXTRACTOR_CACHE.parameters():
         parameter.requires_grad_(False)
     return _EXTRACTOR_CACHE
+
+
+def _optimization_device() -> torch.device:
+    target_device = get_default_device()
+    if target_device.type == "privateuseone":
+        return torch.device("cpu")
+    return target_device
 
 
 def _validate_pil_image(image: Image.Image, name: str) -> Image.Image:
@@ -202,15 +211,17 @@ def run_mood_transfer(
     content_img = _validate_pil_image(content_img, "content_img")
     mood_img = _validate_pil_image(mood_img, "mood_img")
 
-    # Member 1 contract: preprocess both PIL images to normalized tensors on device
-    content_tensor = preprocess_image(content_img, target_size=image_size)
-    mood_tensor = preprocess_image(mood_img, target_size=image_size)
+    target_device = _optimization_device()
+    content_tensor = preprocess_image(content_img, target_size=image_size).to(target_device)
+    mood_tensor = preprocess_image(mood_img, target_size=image_size).to(target_device)
     if content_tensor.shape != mood_tensor.shape:
         raise ValueError("Preprocessed content and mood images must have matching dimensions")
 
     try:
-        extractor = _get_cached_extractor()
+        extractor = _get_cached_extractor(target_device)
         extractor.eval()
+        for parameter in extractor.parameters():
+            parameter.requires_grad_(False)
         with torch.no_grad():
             content_features = {
                 "conv4_2": extractor(content_tensor)["conv4_2"]
@@ -227,17 +238,16 @@ def run_mood_transfer(
             "Insufficient system memory for feature extraction. Retry with a smaller image_size."
         ) from error
 
-    # Optimize generated image pixels, NOT VGG weights
-    generated_image = content_tensor.clone().requires_grad_(True)
-    optimizer = torch.optim.Adam([generated_image], lr=0.02)
+    generated_image = denormalize_image(content_tensor).requires_grad_(True)
+    optimizer = torch.optim.Adam([generated_image], lr=0.02, foreach=False)
     loss_history: list[float] = []
-    lower_bound = torch.zeros((1, 3, 1, 1), device=device, dtype=generated_image.dtype)
+    lower_bound = torch.zeros((1, 3, 1, 1), device=target_device, dtype=generated_image.dtype)
     upper_bound = torch.ones_like(lower_bound)
 
     try:
         for iteration in range(iterations):
             optimizer.zero_grad(set_to_none=True)
-            generated_features = extractor(generated_image)
+            generated_features = extractor(normalize_image(generated_image))
             content_loss = compute_content_loss(generated_features, content_features)
             style_loss = _style_loss_from_grams(generated_features, mood_grams)
             tv_loss = compute_tv_loss(generated_image)
@@ -277,7 +287,7 @@ def run_mood_transfer(
         ) from error
 
     # Member 1 contract: convert final tensor back to PIL Image
-    output_image = deprocess_tensor(generated_image)
+    output_image = deprocess_tensor(normalize_image(generated_image))
     if output_image.mode != "RGB":
         output_image = output_image.convert("RGB")
     return output_image, loss_history

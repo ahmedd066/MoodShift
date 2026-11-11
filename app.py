@@ -7,6 +7,7 @@ from typing import Optional
 import numpy as np
 import streamlit as st
 from PIL import Image, ImageOps
+from utils.device_utils import get_default_device
 
 # The engine is developed by Member 2. The app remains usable before integration.
 try:
@@ -233,6 +234,11 @@ def main() -> None:
         if ENGINE_AVAILABLE:
             st.markdown('<span class="mode-chip">Neural engine connected</span>', unsafe_allow_html=True)
             st.caption("style_engine.py imported successfully.")
+            if get_default_device().type == "privateuseone":
+                st.warning(
+                    "DirectML is detected, but optimization is running on CPU to avoid "
+                    "non-finite gradients during multi-step transfers."
+                )
         else:
             st.markdown('<span class="mode-chip">UI preview mode</span>', unsafe_allow_html=True)
             st.caption("style_engine.py is not available yet. You can test the interface with a clearly labelled blend preview.")
