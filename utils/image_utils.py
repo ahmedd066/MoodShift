@@ -313,8 +313,23 @@ def tensor_to_pil(
     return TF.to_pil_image(img_t, mode="RGB")
 
 
-# Contract alias for tensor_to_pil
-deprocess_tensor = tensor_to_pil
+# Contract alias: reverses ImageNet normalization before PIL conversion
+def deprocess_tensor(tensor: torch.Tensor) -> Image.Image:
+    if not isinstance(tensor, torch.Tensor):
+        raise TypeError(f"Expected torch.Tensor, got {type(tensor).__name__}")
+    img_t = tensor.detach().cpu().clone()
+    if img_t.dim() == 4:
+        if img_t.size(0) != 1:
+            raise ValueError(f"deprocess_tensor expects batch size 1, got {img_t.size(0)}")
+        img_t = img_t.squeeze(0)
+    elif img_t.dim() != 3:
+        raise ValueError(f"Expected [1, 3, H, W] or [3, H, W], got {list(tensor.shape)}")
+    if img_t.size(0) != 3:
+        raise ValueError(f"Expected 3 channels, got {img_t.size(0)}")
+    mean = torch.as_tensor(IMAGENET_MEAN, dtype=img_t.dtype, device=img_t.device).view(3, 1, 1)
+    std = torch.as_tensor(IMAGENET_STD, dtype=img_t.dtype, device=img_t.device).view(3, 1, 1)
+    denorm = torch.clamp(img_t * std + mean, 0.0, 1.0)
+    return TF.to_pil_image(denorm, mode="RGB")
 
 
 def save_image(
