@@ -17,10 +17,23 @@ An AI-powered Mood Transfer application that transforms the mood and atmosphere 
   - Style loss (Gram matrix computation on `conv1_1`, `conv2_1`, `conv3_1`, `conv4_1`, `conv5_1`)
   - Optional Total Variation (TV) loss
   - Adam pixel-optimization loop
-- **Member 3 / 4: UI & Application Deployment**
-  - Streamlit / Gradio interface
-  - Interactive mood selection presets
-
+- **Zain: UI & Application Deployment (`app.py`)**
+  - Streamlit frontend with `def main() -> None:` entry point
+  - Two image uploaders: Content Image and Mood Reference
+  - Sidebar controls: style weight, iterations, resolution, transfer mode
+  - Three YCbCr transfer modes: Full Mood, Color-Only Mood, Lighting-Only Mood
+  - `apply_color_mode()` for channel blending after neural transfer
+  - PNG download of generated result
+  - Execution timer and run details (time, steps, resolution, mode)
+  - Loss convergence line chart with initial/final loss metrics
+  - Progress bar with real-time loss updates during optimization
+  - Reset button and error handling
+  - Modern dark UI with responsive layout
+  - Integrates `run_mood_transfer()` from `style_engine.py`
+  - Returns PIL.Image.Image (RGB) only -> no tensors to UI
+  - Led full-stack integration of team modules, resolved cross-component bugs, and conducted end-to-end testing
+  - Responsible for code integration, bug fixing, feature development, and end-to-end application testing
+  
 ---
 
 ## Directory Structure
