@@ -31,9 +31,11 @@ An AI-powered Mood Transfer application that transforms the mood and atmosphere 
   - Modern dark UI with responsive layout
   - Integrates `run_mood_transfer()` from `style_engine.py`
   - Returns PIL.Image.Image (RGB) only -> no tensors to UI
-  - Led full-stack integration of team modules, resolved cross-component bugs, and conducted end-to-end testing
-  - Responsible for code integration, bug fixing, feature development, and end-to-end application testing
-  
+  - Authored comprehensive test cases and performed thorough end-to-end application testing
+  - Compiled the complete project report available in the [`/docs`](./docs) directory.
+  - Led full-stack integration of team modules and resolved cross-component bugs
+  - Responsible for code integration, bug fixing, and feature development
+
 ---
 
 ## Directory Structure
@@ -94,7 +96,7 @@ torchvision versions. The app detects DirectML automatically, but neural
 optimization currently runs on CPU because multi-step DirectML gradients can
 become non-finite. CUDA remains NVIDIA-only.
 
-*(Windows 11 note: Ensure Smart App Control is turned off in Windows Security so PyTorch's native C++ library `c10.dll` can load).*
+_(Windows 11 note: Ensure Smart App Control is turned off in Windows Security so PyTorch's native C++ library `c10.dll` can load)._
 
 ### 2. Run Ahmed's Demonstration
 

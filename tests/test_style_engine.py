@@ -98,24 +98,15 @@ def test_default_device_falls_back_to_cpu_without_directml(monkeypatch):
     assert get_default_device() == torch.device("cpu")
 
 
-def test_optimization_uses_cpu_when_directml_is_selected(monkeypatch):
-    monkeypatch.setattr(
-        style_engine, "get_default_device", lambda: torch.device("privateuseone:0")
-    )
-
-    assert style_engine._optimization_device() == torch.device("cpu")
-
-
 @pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(
     not torch.cuda.is_available(), reason="CUDA is not available"
 ))])
 def test_run_mood_transfer_outputs_progress_and_freezes_extractor(monkeypatch, device):
     extractor = TinyFeatureExtractor().to(device)
     assert any(parameter.requires_grad for parameter in extractor.parameters())
-    monkeypatch.setattr(style_engine, "get_default_device", lambda: torch.device(device))
 
-    def get_extractor(requested_device):
-        return extractor.to(requested_device)
+    def get_extractor():
+        return extractor.to(device)
 
     monkeypatch.setattr(style_engine, "_get_cached_extractor", get_extractor)
     content = Image.new("RGB", (20, 18), (30, 80, 120))

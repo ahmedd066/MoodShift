@@ -191,6 +191,8 @@ def run_mood_transfer(
     try:
         extractor = _get_cached_extractor()
         extractor.eval()
+        for p in extractor.parameters():
+            p.requires_grad_(False)
         with torch.no_grad():
             content_features = {"conv4_2": extractor(content_tensor)["conv4_2"]}
             mood_features = extractor(mood_tensor)
