@@ -1,8 +1,4 @@
-"""Neural style-transfer losses and image-pixel optimization for MoodShift.
-
-Member 2 Contract: style_engine.py
-Imports Member 1's contract functions directly from feature_extractor.py.
-"""
+"""Neural style-transfer losses and image-pixel optimization."""
 
 from __future__ import annotations
 
@@ -15,6 +11,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 from feature_extractor import preprocess_image, deprocess_tensor, get_vgg_extractor, device
+from utils.image_utils import denormalize_image, normalize_image
 
 STYLE_LAYERS: Tuple[str, ...] = (
     "conv1_1",
@@ -33,7 +30,7 @@ def _validate_feature_tensor(feature_tensor: torch.Tensor, name: str) -> None:
         raise TypeError(f"{name} must be a torch.Tensor")
     if feature_tensor.ndim != 4 or feature_tensor.shape[0] != 1:
         raise ValueError(f"{name} must have shape (1, C, H, W)")
-    if any(dimension <= 0 for dimension in feature_tensor.shape[1:]):
+    if any(d <= 0 for d in feature_tensor.shape[1:]):
         raise ValueError(f"{name} must have non-empty channel and spatial dimensions")
     if not feature_tensor.is_floating_point():
         raise TypeError(f"{name} must have a floating-point dtype")
@@ -59,18 +56,15 @@ def _check_compatible_tensors(first: torch.Tensor, second: torch.Tensor, descrip
 
 
 def compute_gram_matrix(feature_tensor: torch.Tensor) -> torch.Tensor:
-    """Return the normalized channel Gram matrix while preserving autograd."""
+    """Normalized channel Gram matrix, autograd-preserved."""
     _validate_feature_tensor(feature_tensor, "feature_tensor")
     _, channels, height, width = feature_tensor.shape
     flattened = feature_tensor.reshape(channels, height * width)
     return flattened @ flattened.transpose(0, 1) / (channels * height * width)
 
 
-def compute_content_loss(
-    generated_features: dict,
-    content_features: dict,
-) -> torch.Tensor:
-    """Mean-squared feature error at VGG-19's conv4_2 content layer."""
+def compute_content_loss(generated_features: dict, content_features: dict) -> torch.Tensor:
+    """MSE feature error at VGG-19 conv4_2 content layer."""
     generated = _feature(generated_features, "conv4_2", "generated_features")
     target = _feature(content_features, "conv4_2", "content_features")
     _check_compatible_tensors(generated, target, "Content feature maps")
@@ -84,30 +78,24 @@ def _target_style_grams(style_features: dict) -> dict:
     }
 
 
-def _style_loss_from_grams(
-    generated_features: dict,
-    target_grams: dict,
-) -> torch.Tensor:
-    weighted_losses = []
+def _style_loss_from_grams(generated_features: dict, target_grams: dict) -> torch.Tensor:
+    weighted = []
     for layer in STYLE_LAYERS:
         generated = _feature(generated_features, layer, "generated_features")
         target_gram = target_grams[layer]
         generated_gram = compute_gram_matrix(generated)
         _check_compatible_tensors(generated_gram, target_gram, f"'{layer}' Gram matrices")
-        weighted_losses.append(STYLE_LAYER_WEIGHTS[layer] * F.mse_loss(generated_gram, target_gram))
-    return torch.stack(weighted_losses).sum()
+        weighted.append(STYLE_LAYER_WEIGHTS[layer] * F.mse_loss(generated_gram, target_gram))
+    return torch.stack(weighted).sum()
 
 
-def compute_style_loss(
-    generated_features: dict,
-    mood_features: dict,
-) -> torch.Tensor:
-    """Compare equally weighted, normalized Gram matrices across five style layers."""
+def compute_style_loss(generated_features: dict, mood_features: dict) -> torch.Tensor:
+    """Weighted MSE across five style layers using normalized Gram matrices."""
     return _style_loss_from_grams(generated_features, _target_style_grams(mood_features))
 
 
 def compute_tv_loss(image: torch.Tensor) -> torch.Tensor:
-    """Sum squared horizontal and vertical neighbors (sum reduction)."""
+    """Sum of squared horizontal and vertical pixel differences."""
     if not isinstance(image, torch.Tensor):
         raise TypeError("image must be a torch.Tensor")
     if image.ndim != 4 or image.shape[0] != 1 or image.shape[1] != 3:
@@ -131,23 +119,16 @@ def _validate_loss_weight(weight: float, name: str) -> float:
     return weight
 
 
-def compute_total_loss(
-    content_loss: torch.Tensor,
-    style_loss: torch.Tensor,
-    tv_loss: torch.Tensor,
-    content_weight: float,
-    style_weight: float,
-    tv_weight: float,
-) -> torch.Tensor:
+def compute_total_loss(content_loss, style_loss, tv_loss, content_weight, style_weight, tv_weight) -> torch.Tensor:
     """Combine content, style, and total-variation scalar losses."""
     losses = (content_loss, style_loss, tv_loss)
-    if any(not isinstance(loss, torch.Tensor) for loss in losses):
+    if any(not isinstance(l, torch.Tensor) for l in losses):
         raise TypeError("content_loss, style_loss, and tv_loss must be tensors")
-    if any(loss.ndim != 0 for loss in losses):
+    if any(l.ndim != 0 for l in losses):
         raise ValueError("content_loss, style_loss, and tv_loss must be scalar tensors")
-    if len({loss.device for loss in losses}) != 1:
+    if len({l.device for l in losses}) != 1:
         raise ValueError("All loss tensors must be on the same device")
-    if len({loss.dtype for loss in losses}) != 1:
+    if len({l.dtype for l in losses}) != 1:
         raise ValueError("All loss tensors must have the same dtype")
 
     alpha = _validate_loss_weight(content_weight, "content_weight")
@@ -161,8 +142,8 @@ def _get_cached_extractor() -> torch.nn.Module:
     if _EXTRACTOR_CACHE is None:
         _EXTRACTOR_CACHE = get_vgg_extractor()
     _EXTRACTOR_CACHE.eval()
-    for parameter in _EXTRACTOR_CACHE.parameters():
-        parameter.requires_grad_(False)
+    for p in _EXTRACTOR_CACHE.parameters():
+        p.requires_grad_(False)
     return _EXTRACTOR_CACHE
 
 
@@ -174,8 +155,8 @@ def _validate_pil_image(image: Image.Image, name: str) -> Image.Image:
         if image.width <= 0 or image.height <= 0:
             raise ValueError(f"{name} must have non-zero dimensions")
         return image.convert("RGB")
-    except (OSError, ValueError) as error:
-        raise ValueError(f"{name} is not a readable image: {error}") from error
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{name} is not a readable image: {e}") from e
 
 
 def run_mood_transfer(
@@ -202,7 +183,6 @@ def run_mood_transfer(
     content_img = _validate_pil_image(content_img, "content_img")
     mood_img = _validate_pil_image(mood_img, "mood_img")
 
-    # Member 1 contract: preprocess both PIL images to normalized tensors on device
     content_tensor = preprocess_image(content_img, target_size=image_size)
     mood_tensor = preprocess_image(mood_img, target_size=image_size)
     if content_tensor.shape != mood_tensor.shape:
@@ -211,25 +191,20 @@ def run_mood_transfer(
     try:
         extractor = _get_cached_extractor()
         extractor.eval()
+        for p in extractor.parameters():
+            p.requires_grad_(False)
         with torch.no_grad():
-            content_features = {
-                "conv4_2": extractor(content_tensor)["conv4_2"]
-            }
+            content_features = {"conv4_2": extractor(content_tensor)["conv4_2"]}
             mood_features = extractor(mood_tensor)
             mood_grams = _target_style_grams(mood_features)
             del mood_features
-    except torch.cuda.OutOfMemoryError as error:
-        raise RuntimeError(
-            "Insufficient GPU memory for feature extraction. Retry with a smaller image_size."
-        ) from error
-    except MemoryError as error:
-        raise RuntimeError(
-            "Insufficient system memory for feature extraction. Retry with a smaller image_size."
-        ) from error
+    except torch.cuda.OutOfMemoryError as e:
+        raise RuntimeError("Insufficient GPU memory. Retry with a smaller image_size.") from e
+    except MemoryError as e:
+        raise RuntimeError("Insufficient system memory. Retry with a smaller image_size.") from e
 
-    # Optimize generated image pixels, NOT VGG weights
-    generated_image = content_tensor.clone().requires_grad_(True)
-    optimizer = torch.optim.Adam([generated_image], lr=0.02)
+    generated_image = denormalize_image(content_tensor).requires_grad_(True)
+    optimizer = torch.optim.Adam([generated_image], lr=0.02, foreach=False)
     loss_history: list[float] = []
     lower_bound = torch.zeros((1, 3, 1, 1), device=device, dtype=generated_image.dtype)
     upper_bound = torch.ones_like(lower_bound)
@@ -237,22 +212,16 @@ def run_mood_transfer(
     try:
         for iteration in range(iterations):
             optimizer.zero_grad(set_to_none=True)
-            generated_features = extractor(generated_image)
+            generated_features = extractor(normalize_image(generated_image))
             content_loss = compute_content_loss(generated_features, content_features)
             style_loss = _style_loss_from_grams(generated_features, mood_grams)
             tv_loss = compute_tv_loss(generated_image)
             total_loss = compute_total_loss(
-                content_loss,
-                style_loss,
-                tv_loss,
-                content_weight,
-                style_weight,
-                tv_weight,
+                content_loss, style_loss, tv_loss,
+                content_weight, style_weight, tv_weight,
             )
             if not torch.isfinite(total_loss).item():
-                raise FloatingPointError(
-                    f"Non-finite total loss encountered at iteration {iteration + 1}"
-                )
+                raise FloatingPointError(f"Non-finite total loss at iteration {iteration + 1}")
 
             total_loss.backward()
             optimizer.step()
@@ -261,23 +230,16 @@ def run_mood_transfer(
 
             loss_value = float(total_loss.detach().item())
             if not math.isfinite(loss_value):
-                raise FloatingPointError(
-                    f"Non-finite total loss encountered at iteration {iteration + 1}"
-                )
+                raise FloatingPointError(f"Non-finite total loss at iteration {iteration + 1}")
             loss_history.append(loss_value)
             if progress_callback is not None:
                 progress_callback(iteration + 1, iterations, loss_value)
-    except torch.cuda.OutOfMemoryError as error:
-        raise RuntimeError(
-            "Insufficient GPU memory for this transfer. Retry with a smaller image_size."
-        ) from error
-    except MemoryError as error:
-        raise RuntimeError(
-            "Insufficient system memory for this transfer. Retry with a smaller image_size."
-        ) from error
+    except torch.cuda.OutOfMemoryError as e:
+        raise RuntimeError("Insufficient GPU memory for this transfer. Retry with a smaller image_size.") from e
+    except MemoryError as e:
+        raise RuntimeError("Insufficient system memory for this transfer. Retry with a smaller image_size.") from e
 
-    # Member 1 contract: convert final tensor back to PIL Image
-    output_image = deprocess_tensor(generated_image)
+    output_image = deprocess_tensor(normalize_image(generated_image))
     if output_image.mode != "RGB":
         output_image = output_image.convert("RGB")
     return output_image, loss_history

@@ -21,12 +21,14 @@ class TinyFeatureExtractor(nn.Module):
         super().__init__()
         self.layers = nn.ModuleList(nn.Conv2d(4, 4, kernel_size=1) for _ in range(5))
         self.input_layer = nn.Conv2d(3, 4, kernel_size=1)
+        self.inputs = []
         with torch.no_grad():
             for layer in (*self.layers, self.input_layer):
                 layer.weight.fill_(0.25)
                 layer.bias.fill_(0.05)
 
     def forward(self, image):
+        self.inputs.append(image.detach().clone())
         outputs = {}
         value = F.relu(self.input_layer(image))
         outputs["conv1_1"] = value
@@ -102,10 +104,9 @@ def test_default_device_falls_back_to_cpu_without_directml(monkeypatch):
 def test_run_mood_transfer_outputs_progress_and_freezes_extractor(monkeypatch, device):
     extractor = TinyFeatureExtractor().to(device)
     assert any(parameter.requires_grad for parameter in extractor.parameters())
-    monkeypatch.setattr(style_engine, "get_default_device", lambda: torch.device(device))
 
-    def get_extractor(requested_device):
-        return extractor.to(requested_device)
+    def get_extractor():
+        return extractor.to(device)
 
     monkeypatch.setattr(style_engine, "_get_cached_extractor", get_extractor)
     content = Image.new("RGB", (20, 18), (30, 80, 120))
@@ -126,6 +127,7 @@ def test_run_mood_transfer_outputs_progress_and_freezes_extractor(monkeypatch, d
     assert len(history) == 3 and all(torch.isfinite(torch.tensor(history)))
     assert [(step, total) for step, total, _ in progress] == [(1, 3), (2, 3), (3, 3)]
     assert all(loss == history[index] for index, (_, _, loss) in enumerate(progress))
+    assert extractor.inputs[3].min().item() < 0
     assert output.tobytes() != content.resize(output.size).convert("RGB").tobytes()
     assert all(not parameter.requires_grad and parameter.grad is None for parameter in extractor.parameters())
 
