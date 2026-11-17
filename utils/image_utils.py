@@ -18,7 +18,7 @@ Architectural Contract:
 - Therefore, the raw [0, 1] tensor and the normalized tensor are maintained as separate objects.
 """
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import Optional, Sequence, Tuple, Union
 import torch
 import torchvision.transforms.functional as TF
 from PIL import Image

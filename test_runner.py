@@ -34,7 +34,7 @@ try:
     from PIL import Image
     from models.vgg_features import VGGFeatureExtractor
     from utils.device_utils import get_default_device
-    from utils.image_utils import load_image, tensor_to_pil
+    from utils.image_utils import load_image
 except Exception as e:
     print(f"\n[FATAL ERROR DURING IMPORT]: {e}")
     traceback.print_exc()
